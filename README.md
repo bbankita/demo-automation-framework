@@ -39,12 +39,13 @@ Runs locally in Docker. Setup lives in
 
 ## Test coverage
 
-| Feature | Layer | Scenarios |
-|---|---|---|
-| Login | API | valid login · missing fields (outline) · wrong credentials (outline) · malformed email |
-| Registration | API | valid registration · missing fields (outline) · duplicate email/username |
-| Current user | API | valid token · missing/invalid header (outline) · expired JWT · user deleted after token issued |
-| Article authoring | UI + DB | publish with tags, check markdown renders · edit title, check new slug in DB and at new URL |
+| Feature           | Layer    | Scenarios                                                                                                                                                                                                   |
+|-------------------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Login             | API      | valid login · missing fields (outline) · wrong credentials (outline) · malformed email                                                                                                                      |
+| Registration      | API      | valid registration · missing fields (outline) · duplicate email/username                                                                                                                                    |
+| Current user      | API      | valid token · missing/invalid header (outline) · expired JWT · user deleted after token issued                                                                                                              |
+| Articles          | API + DB | create · missing fields (outline) · duplicate title · create without login · get by slug · list by tag · update title · delete · non-author update/delete (outline) · not-found get/update/delete (outline) |
+| Article authoring | UI + DB  | publish with tags, check markdown renders · edit title, check new slug in DB and at new URL · delete after confirming the alert, check DB and profile · missing title stays on the editor                   |
 
 ## Tech stack
 
@@ -65,7 +66,7 @@ Runs locally in Docker. Setup lives in
 flowchart LR
     F[Feature files] --> S[Step definitions]
     S --> A[API classes<br/>UserApi, ArticleApi]
-    S --> P[Page objects<br/>HomePage, EditorPage, ArticlePage]
+    S --> P[Page objects<br/>HomePage, EditorPage, ArticlePage, ProfilePage]
     S --> Q[Queries<br/>UserQueries, ArticleQueries]
     A --> H[HttpRestClient] --> API[(Conduit API)]
     P --> B[BrowserSession] --> UI[(Conduit UI)]
@@ -75,7 +76,7 @@ flowchart LR
 
 ```
 src/test/java/com/framework/
-├── core/                 framework internals, no dependencies on the rest of the project
+├── core/                 framework internals
 │   ├── config/           ConfigurationReader + typed config POJOs (Configuration, Database, UserCredentials)
 │   ├── http/             HttpRestClient, ApiRequest (fluent request builder)
 │   ├── db/               DatabaseClient (JDBC, prepared statements)
@@ -84,7 +85,7 @@ src/test/java/com/framework/
 │   └── exceptions/       FrameworkException, UnsupportedBrowserTypeException
 ├── model/                request/response POJOs shared by API, UI and data tables
 ├── api/                  BaseApi (status checks), UserApi, ArticleApi
-├── ui/                   BasePage (wait-wrapped actions), HomePage, EditorPage, ArticlePage
+├── ui/                   BasePage (wait-wrapped actions), HomePage, EditorPage, ArticlePage, ProfilePage
 ├── db/queries/           UserQueries, ArticleQueries
 ├── context/              CommonContext (responses, HTTP log), UserContext, ArticleContext
 ├── utilities/            TestDataFactory, JwtTokenFactory/Parser, MarkdownParser
@@ -96,7 +97,7 @@ src/test/java/com/framework/
 └── testrunners/          BaseTestRunner, TestRunner, FailedScenarioRunner
 src/test/resources/
 ├── config/qa.json        per-env settings, ${ENV_VAR:default} placeholders
-├── features/api/         authentication/, user_management/
+├── features/api/         authentication/, user_management/, articles/
 ├── features/ui/          article authoring
 ├── schemas/              JSON schemas for contract checks
 └── logback-test.xml
@@ -218,18 +219,21 @@ No secrets are needed. The defaults in `config/qa.json` match the Conduit contai
 
 ## Tags
 
-| Tag | Meaning |
-|---|---|
-| `@api` / `@ui` | layer. UI features need `@ui`, which starts the browser |
-| `@smoke` | happy paths, run on every push and pull request to `main` |
-| `@known-issue` | fails because of an open bug. Runs in its own Regression Tests job, not in the smoke tier |
+| Tag | Meaning                                                                                                                                                        |
+|---|----------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `@api` / `@ui` | layer. UI features need `@ui`, which starts the browser                                                                                                        |
+| `@smoke` | happy paths, run on every push and pull request to `main`                                                                                                      |
+| `@known-issue` | fails because of an open bug. Runs in its own Regression Tests job, not in the smoke tier                                                                      |
 | `@issue-<number>` | the bug behind a `@known-issue` scenario. The number refers to an [issue in the Conduit repo](https://github.com/bbankita/conduit-realworld-example-app/issues) |
-| `@auth`, `@login`, `@registration`, `@user-management` | API areas |
-| `@conduit`, `@articles` | UI areas |
+| `@auth`, `@login`, `@registration`, `@user-management` | API areas                                                                                                                                                      |
+| `@conduit` | UI areas                                                                                                                                                       |
+| `@articles` | UI + API                                                                                                                                                  |
 
 ## Roadmap
 
-- More UI: delete article, editor validation, non-authors can't edit/delete
+- Run everything with one `docker compose up`: Conduit, Postgres, a Selenium Grid and the test runner, with the
+  report written to the host. No local Java, Maven or browser needed
+- More UI: non-authors can't edit/delete
 
 ## Troubleshooting
 
