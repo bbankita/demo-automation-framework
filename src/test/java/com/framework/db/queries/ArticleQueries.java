@@ -8,7 +8,7 @@ import java.util.Optional;
 
 public class ArticleQueries {
 
-    DatabaseClient databaseClient;
+    private final DatabaseClient databaseClient;
 
     public ArticleQueries(DatabaseClient databaseClient) {
         this.databaseClient = databaseClient;
@@ -23,4 +23,12 @@ public class ArticleQueries {
         return Optional.ofNullable((String) rows.get(0).get("slug"));
     }
 
+    public Optional<Map<String, Object>> getArticleBySlug(String slug) {
+        String query = "SELECT * FROM \"Articles\" WHERE slug = ?";
+        List<Map<String, Object>> rows = databaseClient.executeQuery(query, slug);
+        if (rows.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(rows.get(0));
+    }
 }

@@ -45,12 +45,6 @@ public class ArticleContext {
         return currentArticleResponse;
     }
 
-    public List<ArticleResponse> getCurrentArticleResponses(){
-        if(currentArticleResponses==null)
-            throw new IllegalStateException("No ArticleResponses have been added in this scenario yet");
-        return currentArticleResponses;
-    }
-
     public void addCreatedSlug(String slug){
         createdSlugs.add(slug);
     }
@@ -59,6 +53,10 @@ public class ArticleContext {
         if(!createdSlugs.contains(oldSlug))
             throw new IllegalStateException("Slug not tracked :"+oldSlug);
         createdSlugs.set(createdSlugs.indexOf(oldSlug), updatedSlug);
+    }
+
+    public void removeTrackedSlug(String currentArticleSlug) {
+        createdSlugs.remove(currentArticleSlug);
     }
 }
 

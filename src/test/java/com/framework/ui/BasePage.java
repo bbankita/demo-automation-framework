@@ -2,6 +2,7 @@ package com.framework.ui;
 
 import com.framework.core.exceptions.FrameworkException;
 import com.framework.core.driver.BrowserSession;
+import org.openqa.selenium.Alert;
 import org.openqa.selenium.By;
 import org.openqa.selenium.Keys;
 import org.openqa.selenium.TimeoutException;
@@ -72,6 +73,11 @@ public abstract class BasePage {
 
     protected void pressKey(By locator, Keys key, String description) {
         waitForVisible(locator, description).sendKeys(key);
+    }
+
+    // Native browser dialogs are not in the DOM, so they are waited for directly and never located with a By.
+    protected Alert waitUntilAlertPresent(String description) {
+        return waitUntil(ExpectedConditions.alertIsPresent(), description + " to be present");
     }
 
 }

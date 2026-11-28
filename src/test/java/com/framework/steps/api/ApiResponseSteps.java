@@ -37,12 +37,22 @@ public class ApiResponseSteps {
 
     @And("the response error should contain {string}")
     public void theResponseErrorShouldContain(String expectedError) {
+        assertFieldMessagesContain("errors", expectedError);
+    }
+
+    @And("the response message should contain {string}")
+    public void theResponseMessageShouldContain(String expectedMessage) {
+        assertFieldMessagesContain("message", expectedMessage);
+    }
+
+    // Conduit nests texts as {"<field>": {"<key>": ["text", ...]}}; collects every text under the field
+    private void assertFieldMessagesContain(String field, String expected) {
         Response response = commonContext.getResponse();
-        Map<String, Object> errors = response.jsonPath().getMap("errors");
-        assertThat(errors).as("errors in body: %s", response.asString()).isNotNull();
+        Map<String, Object> entries = response.jsonPath().getMap(field);
+        assertThat(entries).as("%s in body: %s", field, response.asString()).isNotNull();
 
         List<String> messages = new ArrayList<>();
-        errors.values().forEach(value -> {
+        entries.values().forEach(value -> {
             if (value instanceof Collection) {
                 ((Collection<?>) value).forEach(message -> messages.add(String.valueOf(message)));
             } else {
@@ -50,8 +60,8 @@ public class ApiResponseSteps {
             }
         });
         assertThat(messages)
-                .withFailMessage("Expected error \"%s\" but the response returned %s", expectedError, messages)
-                .contains(expectedError);
+                .withFailMessage("Expected %s \"%s\" but the response returned %s", field, expected, messages)
+                .contains(expected);
     }
 
     @Then("the response status code should be {int}")
@@ -60,4 +70,5 @@ public class ApiResponseSteps {
                 .as("Response status code. Body: %s", commonContext.getResponse().asString())
                 .isEqualTo(expectedStatusCode);
     }
+
 }

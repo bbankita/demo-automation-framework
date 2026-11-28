@@ -6,25 +6,26 @@ import org.openqa.selenium.By;
 import org.openqa.selenium.WebElement;
 import org.openqa.selenium.support.ui.ExpectedConditions;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static com.framework.core.config.ConfigurationReader.getConfigurations;
+import static org.awaitility.Awaitility.await;
 
 public class ArticlePage extends BasePage {
 
     private static final String ARTICLE_PAGE_URL = "/#/article/%s";
 
     private static final By articleTitle = By.cssSelector("div.banner h1");
-    // the rendered markdown is the first child; the tag list is its sibling, so the whole div would include tag text
-    //private static final By articleBody = By.cssSelector("div.article-content > div > :first-child");
     private static final By articleBody = By.xpath("//div[contains(@class,'article-content')]/descendant::p");
     private static final By articleTags = By.cssSelector("ul.tag-list li");
     private static final By articleAuthorBanner = By.xpath("//div[@class='banner']/descendant::a[@class='author']");
     private static final By articleBodyBoldTexts = By.cssSelector("div.article-content strong");
     private static final By articleBodyItalicTexts = By.cssSelector("div.article-content em");
     private static final By articleEditButton = By.xpath("//div[@class='banner']/descendant::a[contains(text(),'Edit Article')]");
+    private static final By articleDeleteButton = By.xpath("//div[@class='banner']/descendant::button[contains(text(),'Delete Article')]");
 
     public ArticlePage(BrowserSession browserSession) {
         super(browserSession);
@@ -33,7 +34,10 @@ public class ArticlePage extends BasePage {
 
     public void open(String articleSlug) {
         LogHelper.info("[Browser] Opening " + getConfigurations().getWebUrl() + ARTICLE_PAGE_URL);
-        webDriver.navigate().to(getConfigurations().getWebUrl() + String.format(ARTICLE_PAGE_URL, articleSlug));
+        await().atMost(Duration.ofSeconds(5)).until(() -> {
+            webDriver.navigate().to(getConfigurations().getWebUrl() + String.format(ARTICLE_PAGE_URL, articleSlug));
+            return true;
+        });
     }
 
     public String getArticleTitle() {
@@ -65,6 +69,18 @@ public class ArticlePage extends BasePage {
 
     public void clickArticleEditButton() {
         click(articleEditButton, "edit button");
+    }
+
+    public void clickArticleDeleteButton() {
+        click(articleDeleteButton, "delete button");
+    }
+
+    public String getDeleteArticleAlertText() {
+        return waitUntilAlertPresent("Delete article alert").getText();
+    }
+
+    public void acceptDeleteArticleAlert() {
+        waitUntilAlertPresent("Delete article alert accept").accept();
     }
 
     private static List<String> textsOf(List<WebElement> elements) {

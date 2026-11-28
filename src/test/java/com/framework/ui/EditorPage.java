@@ -15,6 +15,7 @@ public class EditorPage extends BasePage {
 
     private static final By publishButton = By.xpath("//button[text()='Publish Article']");
     private static final By articleTitleField = By.cssSelector("input[placeholder*= 'Title']");
+    private static final By articleTitleFieldInvalid = By.cssSelector("input[placeholder*= 'Title']:invalid");
     private static final By articleDescriptionField = By.cssSelector("input[name= 'description']");
     private static final By articleBodyField = By.cssSelector("textarea[name= 'body']");
     private static final By articleTagsField = By.cssSelector("input[name= 'tags']");
@@ -63,5 +64,18 @@ public class EditorPage extends BasePage {
 
     public void clickUpdateArticleButton() {
         click(updateButton, "update button");
+    }
+
+    public String getCurrentUrl() {
+        return webDriver.getCurrentUrl();
+    }
+
+    public boolean isPublishButtonDisplayed() {
+        return waitForVisible(publishButton, "publish button").isDisplayed();
+    }
+
+    public String getTitleValidationMessage(){
+        WebElement element = waitForVisible(articleTitleFieldInvalid, "Title field flagged invalid"); //wait for browser to reject the field
+        return element.getDomProperty("validationMessage");
     }
 }

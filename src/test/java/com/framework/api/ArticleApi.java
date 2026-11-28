@@ -27,6 +27,11 @@ public class ArticleApi extends BaseApi {
         return response.jsonPath().getObject("article", ArticleResponse.class);
     }
 
+    public Response createArticleRaw(Article article) {
+        LogHelper.info("Creating article with title " + article.getTitle());
+        return httpRestClient.request(Method.POST, ARTICLES).body(Map.of("article", article)).send();
+    }
+
     public List<ArticleResponse> getArticleByAuthor(User user) {
         LogHelper.info("Fetch article with user " + user.getEmail());
         Response response = httpRestClient.request(Method.GET, ARTICLES).queryParam("author", user.getUsername()).send();
@@ -40,4 +45,23 @@ public class ArticleApi extends BaseApi {
         requireStatus(response,"Delete articles with slug: "+slug, 200);
     }
 
+    public Response getArticleBySlugRaw(String articleSlug) {
+        LogHelper.info("Fetch article with slug " + articleSlug);
+        return httpRestClient.request(Method.GET, ARTICLES_SLUG).pathParam("slug", articleSlug).send();
+    }
+
+    public Response listArticlesByTag(String tag){
+        LogHelper.info("Fetch article by tag "+ tag);
+        return httpRestClient.request(Method.GET, ARTICLES).queryParam("tag", tag).send();
+    }
+
+    public Response updateArticleRaw(Article article, String articleSlug) {
+        LogHelper.info("Update article");
+        return httpRestClient.request(Method.PUT, ARTICLES_SLUG).body(Map.of("article",article)).pathParam("slug", articleSlug).send();
+    }
+
+    public Response deleteArticleRaw(String articleSlug) {
+        LogHelper.info("Delete article");
+        return httpRestClient.request(Method.DELETE, ARTICLES_SLUG).pathParam("slug", articleSlug).send();
+    }
 }

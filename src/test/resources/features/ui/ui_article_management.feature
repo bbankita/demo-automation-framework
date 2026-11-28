@@ -24,17 +24,23 @@ Feature: Article authoring
     Then the article page should show the new title
     And the article should be reachable at its updated URL
 
-#  Scenario: Author deletes an article
-#    Given the user has published an article via the API
-#    When the user deletes the article from the article page
-#    Then the user should be redirected to the home page
-#    And the article should no longer appear in the user's profile
-#
-#  Scenario: Publishing without a title shows a validation error
-#    When the user tries to publish an article without a title
-#    Then an error message should be displayed
-#    And the user should remain on the editor page
-#
+  @smoke
+  Scenario: Author deletes an article
+    Given I have published an article
+    And I am on the Article Page
+    When I click button to delete the article from the article page
+    Then I should see a delete article confirmation alert
+    When I confirm the deletion
+    Then I should be redirected to the home page
+    And the article should no longer exist
+    And the article should no longer appear in the profile
+
+  Scenario: Publishing without a title shows a validation error
+    Given I am on the Editor page
+    When I try to publish an article without a title
+    Then the title should be flagged as required
+    And the user should remain on the editor page
+
 #  Scenario: Non-author does not see edit or delete controls
 #    Given another user has published an article via the API
 #    When the user opens that article

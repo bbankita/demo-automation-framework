@@ -9,6 +9,7 @@ import io.restassured.http.Method;
 import io.restassured.response.Response;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 import static org.hamcrest.CoreMatchers.*;
 
@@ -58,6 +59,20 @@ public class UserApi extends BaseApi {
             httpRestClient.setJwtToken(response.jsonPath().getObject("user", UserResponse.class).getToken());
         }
 
+    }
+
+    /**
+     * Logs in as {@code user}, runs {@code call}, then restores the previous token without another request,
+     * so the stored response stays the call's and later steps and cleanup still run as the original user.
+     */
+    public Response actAs(User user, Supplier<Response> call) {
+        String previousToken = httpRestClient.getJwtToken();
+        login(user);
+        try {
+            return call.get();
+        } finally {
+            httpRestClient.setJwtToken(previousToken);
+        }
     }
 
     public void setRawAuthorizationHeader(String jwtToken) {

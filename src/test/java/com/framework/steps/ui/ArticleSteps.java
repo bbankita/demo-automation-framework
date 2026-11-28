@@ -3,6 +3,8 @@ package com.framework.steps.ui;
 import com.framework.context.ArticleContext;
 import com.framework.model.Article;
 import com.framework.db.queries.ArticleQueries;
+import com.framework.ui.HomePage;
+import com.framework.ui.ProfilePage;
 import com.framework.utilities.MarkdownParser;
 import com.framework.utilities.TestDataFactory;
 import com.framework.core.exceptions.FrameworkException;
@@ -15,7 +17,6 @@ import org.assertj.core.api.SoftAssertions;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Locale;
 import java.util.Optional;
 
 import static com.framework.core.config.ConfigurationReader.getConfigurations;
@@ -28,12 +29,16 @@ public class ArticleSteps {
     private final EditorPage editorPage;
     private final ArticlePage articlePage;
     private final ArticleQueries articleQueries;
+    private final HomePage homePage;
+    private final ProfilePage profilePage;
 
-    public ArticleSteps(ArticleContext articleContext, EditorPage editorPage, ArticlePage articlePage, ArticleQueries articleQueries) {
+    public ArticleSteps(ArticleContext articleContext, EditorPage editorPage, ArticlePage articlePage, ArticleQueries articleQueries, HomePage homePage, ProfilePage profilePage) {
         this.articleContext = articleContext;
         this.editorPage = editorPage;
         this.articlePage = articlePage;
         this.articleQueries = articleQueries;
+        this.homePage = homePage;
+        this.profilePage = profilePage;
     }
 
     @When("I publish an article with:")
@@ -99,13 +104,6 @@ public class ArticleSteps {
         articlePage.open(articleContext.getCurrentArticleResponse().getSlug());
     }
 
-    // Lower-cases the title and collapses each run of non-alphanumeric characters into a single hyphen
-    private static String toSlug(String title) {
-        return title.toLowerCase(Locale.ROOT)
-                .replaceAll("[^a-z0-9]+", "-")
-                .replaceAll("^-|-$", "");
-    }
-
     @Then("the article page should show the new title")
     public void theArticlePageShouldShowTheNewTitle() {
         articlePage.waitForTitle(articleContext.getCurrentArticle().getTitle());
@@ -120,4 +118,64 @@ public class ArticleSteps {
         articlePage.reload();
         assertThat(articlePage.getArticleTitle()).as("Article title after reloading updated URL").isEqualTo(updatedTitle);
     }
+
+    @When("I click button to delete the article from the article page")
+    public void iDeleteTheArticleFromTheArticlePage() {
+        articlePage.clickArticleDeleteButton();
+    }
+
+    @Then("I should see a delete article confirmation alert")
+    public void iShouldSeeADeleteArticleConfirmationAlert() {
+        assertThat(articlePage.getDeleteArticleAlertText()).as("Delete article alert text").isEqualTo("Want to delete the article?");
+    }
+
+    @When("I confirm the deletion")
+    public void iConfirmTheDeletion() {
+        articlePage.acceptDeleteArticleAlert();
+    }
+
+    @Then("I should be redirected to the home page")
+    public void iShouldBeRedirectedToTheHomePage() {
+        homePage.waitForHomePageToLoad();
+    }
+
+    @And("the article should no longer appear in the profile")
+    public void theArticleShouldNoLongerAppearInTheProfile() {
+        profilePage.open(articleContext.getCurrentArticleResponse().getAuthor().getUsername());
+        profilePage.waitForProfilePageToLoad(articleContext.getCurrentArticleResponse().getAuthor().getUsername());
+        assertThat(profilePage.getArticleTitles()).as("Article titles in profile").doesNotContain(articleContext.getCurrentArticle().getTitle());
+    }
+
+    @And("the article should no longer exist")
+    public void theArticleShouldNoLongerExist() {
+        String slug = articleContext.getCurrentArticleSlug();
+        await("article with slug " + slug + " to be deleted from DB")
+                .atMost(Duration.ofSeconds(15))
+                .pollInterval(Duration.ofMillis(500))
+                .until(() -> articleQueries.getArticleBySlug(slug), Optional::isEmpty);
+        articleContext.removeTrackedSlug(articleContext.getCurrentArticleSlug());
+    }
+
+    @When("I try to publish an article without a title")
+    public void iTryToPublishAnArticleWithoutATitle() {
+        Article article =TestDataFactory.createArticle();
+        editorPage.enterArticleDescription(article.getDescription());
+        editorPage.enterArticleBody(article.getBody());
+        editorPage.enterArticleTags(article.getTagList());
+        editorPage.clickPublishButton();
+    }
+
+    @Then("the title should be flagged as required")
+    public void theTitleShouldBeFlaggedAsRequired() {
+        assertThat(editorPage.getTitleValidationMessage()).isNotBlank();
+    }
+
+    @And("the user should remain on the editor page")
+    public void theUserShouldRemainOnTheEditorPage() {
+        SoftAssertions softly = new SoftAssertions();
+        softly.assertThat(editorPage.getCurrentUrl()).as("Current URL").endsWith("/#/editor");
+        softly.assertThat(editorPage.isPublishButtonDisplayed()).as("Publish button displayed").isTrue();
+        softly.assertAll();
+    }
+
 }

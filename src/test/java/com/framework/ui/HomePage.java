@@ -8,6 +8,9 @@ import com.framework.core.exceptions.FrameworkException;
 import com.framework.core.driver.BrowserSession;
 import org.openqa.selenium.By;
 import org.openqa.selenium.JavascriptExecutor;
+import org.openqa.selenium.support.ui.ExpectedConditions;
+
+import java.util.regex.Pattern;
 
 import static com.framework.core.config.ConfigurationReader.getConfigurations;
 
@@ -15,7 +18,11 @@ import static com.framework.core.config.ConfigurationReader.getConfigurations;
 public class HomePage extends BasePage {
 
     private static final By homeButton = By.xpath("//a[contains(normalize-space(),'Home')]");
+    private static final By homePage = By.cssSelector("div.home-page");
+
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
+
+    private final String HOME_PAGE_URL = getConfigurations().getWebUrl() + "/#/";
 
     public HomePage(BrowserSession browserSession) {
         super(browserSession);
@@ -46,5 +53,10 @@ public class HomePage extends BasePage {
         } catch (JsonProcessingException e) {
             throw new FrameworkException("Could not serialize logged-in user " + userResponse.getEmail(), e);
         }
+    }
+
+    public void waitForHomePageToLoad() {
+        waitUntil(ExpectedConditions.urlMatches(Pattern.quote(HOME_PAGE_URL) + "$"), "home page");
+        waitForVisible(homePage, "home page");
     }
 }

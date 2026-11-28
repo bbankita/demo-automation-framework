@@ -47,4 +47,5 @@ public class UserManagementSteps {
     public void theUserAccountIsDeletedFromTheDatabase(String userEmail) {
         userQueries.deleteUserByEmail(userEmail);
     }
+
 }
