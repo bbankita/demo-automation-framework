@@ -1,0 +1,15 @@
+# Keep the build context to what the image needs.
+
+# Local secrets. ConfigurationReader also reads .env from the working directory, so copying it would
+# override the settings the container is given.
+.env
+
+# Build output and tooling
+target/
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+.claude/
+**/__pycache__/
