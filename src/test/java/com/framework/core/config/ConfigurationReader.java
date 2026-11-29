@@ -27,7 +27,9 @@ import java.util.regex.Pattern;
  * are supplied by the environment instead of being committed. Lookup order: environment variable, then a
  * git-ignored {@code .env} file in the working directory (local runs), then the inline default.
  * <p>
- * Run settings come from system properties: {@code -Dbrowser}, {@code -Dheadless}, {@code -Dtimeout}.
+ * Run settings come from system properties: {@code -Dbrowser}, {@code -Dheadless}, {@code -Dtimeout} and
+ * {@code -Dgrid.url}. With {@code -Dgrid.url} set, browsers start on that Selenium Grid; unset or blank, they
+ * start locally.
  */
 public final class ConfigurationReader {
 
@@ -36,6 +38,7 @@ public final class ConfigurationReader {
     private final String environment = System.getProperty("env", "qa");
     private final String browserName = System.getProperty("browser", "chrome").toLowerCase();
     private final boolean headless = Boolean.parseBoolean(System.getProperty("headless", "false"));
+    private final String gridUrl = optionalProperty("grid.url");
     private final Configuration configuration;
 
     private ConfigurationReader() {
@@ -61,6 +64,11 @@ public final class ConfigurationReader {
 
     public static boolean isHeadless() {
         return Holder.INSTANCE.headless;
+    }
+
+    /** The Selenium Grid URL, or {@code null} to run browsers locally. */
+    public static String getGridUrl() {
+        return Holder.INSTANCE.gridUrl;
     }
 
     private static Configuration load(String resource) {
@@ -138,5 +146,14 @@ public final class ConfigurationReader {
         }
         matcher.appendTail(resolved);
         return resolved.toString();
+    }
+
+    /** Reads a system property that may be left out: unset or blank returns {@code null}, otherwise the stripped value. */
+    private static String optionalProperty(String name) {
+        String propertyValue = System.getProperty(name);
+        if (propertyValue == null || propertyValue.isBlank()) {
+            return null;
+        }
+        return propertyValue.strip();
     }
 }
