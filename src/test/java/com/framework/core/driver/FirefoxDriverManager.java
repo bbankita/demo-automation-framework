@@ -1,6 +1,5 @@
 package com.framework.core.driver;
 
-import com.framework.core.logging.LogHelper;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.firefox.FirefoxDriver;
 import org.openqa.selenium.firefox.FirefoxOptions;
@@ -8,14 +7,17 @@ import org.openqa.selenium.firefox.FirefoxOptions;
 public class FirefoxDriverManager extends DriverManager {
 
     @Override
-    protected WebDriver createDriver(boolean headless) {
+    protected WebDriver createLocalDriver(boolean headless) {
+        return new FirefoxDriver(buildOptions(headless));
+    }
+
+    @Override
+    protected FirefoxOptions buildOptions(boolean headless) {
         FirefoxOptions options = new FirefoxOptions();
         if (headless) {
             options.addArguments("-headless");
         }
         options.addArguments("--width=" + WINDOW_SIZE.getWidth(), "--height=" + WINDOW_SIZE.getHeight());
-        WebDriver driver = new FirefoxDriver(options);
-        LogHelper.info("[DriverSetUp] Firefox started (headless=" + headless + ")");
-        return driver;
+        return options;
     }
 }
