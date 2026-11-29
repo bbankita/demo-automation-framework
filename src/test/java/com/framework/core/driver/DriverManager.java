@@ -1,11 +1,21 @@
 package com.framework.core.driver;
 
+import com.framework.core.config.ConfigurationReader;
+import com.framework.core.exceptions.FrameworkException;
+import com.framework.core.logging.LogHelper;
 import io.cucumber.java.Scenario;
-import org.openqa.selenium.Dimension;
-import org.openqa.selenium.OutputType;
-import org.openqa.selenium.TakesScreenshot;
-import org.openqa.selenium.WebDriver;
 
+import org.openqa.selenium.WebDriver;
+import org.openqa.selenium.OutputType;
+import org.openqa.selenium.Dimension;
+import org.openqa.selenium.TakesScreenshot;
+import org.openqa.selenium.Capabilities;
+import org.openqa.selenium.HasCapabilities;
+import org.openqa.selenium.remote.AbstractDriverOptions;
+import org.openqa.selenium.remote.RemoteWebDriver;
+
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -20,6 +30,7 @@ public abstract class DriverManager {
     // Selenium logs through java.util.logging; its CDP version warnings are noise because the
     // framework does not use DevTools. Held in a field so the level is not garbage collected.
     private static final Logger SELENIUM_LOGGER = Logger.getLogger("org.openqa.selenium");
+    private static final String GRID_URL = ConfigurationReader.getGridUrl();
 
     static {
         SELENIUM_LOGGER.setLevel(Level.SEVERE);
@@ -32,19 +43,20 @@ public abstract class DriverManager {
 
     private WebDriver driver;
 
-    protected abstract WebDriver createDriver(boolean headless);
+    protected abstract WebDriver createLocalDriver(boolean headless);
+
+    protected abstract AbstractDriverOptions<?> buildOptions(boolean headless);
 
     public WebDriver getDriver(boolean headless) {
         if (driver == null) {
             if (binariesResolved) {
-                driver = createDriver(headless);
+                driver = startDriver(headless);
             } else {
                 synchronized (FIRST_START_LOCK) {
-                    driver = createDriver(headless);
+                    driver = startDriver(headless);
                     binariesResolved = true;
                 }
             }
-            // maximize() is a no-op in headless mode, so always set an explicit size
             driver.manage().window().setSize(WINDOW_SIZE);
         }
         return driver;
@@ -69,5 +81,23 @@ public abstract class DriverManager {
             byte[] screenshot = ((TakesScreenshot) driver).getScreenshotAs(OutputType.BYTES);
             scenario.attach(screenshot, "image/png", scenario.getName() + " - failure");
         }
+    }
+
+    private WebDriver startDriver(boolean headless) {
+        WebDriver newDriver;
+        if (GRID_URL == null) {
+            newDriver = createLocalDriver(headless);
+        } else {
+            try {
+                newDriver = new RemoteWebDriver(new URL(GRID_URL), buildOptions(headless));
+            } catch (MalformedURLException ex) {
+                throw new FrameworkException("Bad URL provided in -Dgrid.url: " + GRID_URL, ex);
+            }
+        }
+        Capabilities capabilities = ((HasCapabilities) newDriver).getCapabilities();
+        LogHelper.info("[DriverSetUp] " + capabilities.getBrowserName() + " " + capabilities.getBrowserVersion()
+                + " started " + (GRID_URL == null ? "locally" : "on the Grid at " + GRID_URL)
+                + " (headless=" + headless + ")");
+        return newDriver;
     }
 }
