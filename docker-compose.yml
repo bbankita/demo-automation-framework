@@ -1,0 +1,129 @@
+# The whole test run in one stack: Conduit, Postgres, a Selenium Grid with Chrome and Firefox nodes,
+# and the test runner.
+#
+#   docker compose run --rm --build tests                          # Chrome, suite without @known-issue
+#   BROWSER=firefox docker compose run --rm --build tests          # Firefox, on the same Grid (Git Bash)
+#   TAGS="@smoke" docker compose run --rm --build tests            # any tag expression (Git Bash)
+#   docker compose down -v                                         # remove containers, DB and Maven cache
+#
+
+x-conduit-db-env: &conduit-db-env
+  NODE_ENV: production
+  PROD_DB_USERNAME: conduit
+  PROD_DB_PASSWORD: conduit
+  PROD_DB_NAME: conduit
+  PROD_DB_HOSTNAME: db
+  PROD_DB_DIALECT: postgres
+
+services:
+  # No volume: each stack starts with an empty database.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: conduit
+      POSTGRES_PASSWORD: conduit
+      POSTGRES_DB: conduit
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U conduit -d conduit"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Built from the Conduit repo
+  app:
+    build: https://github.com/bbankita/conduit-realworld-example-app.git
+    image: conduit-app
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *conduit-db-env
+      PORT: 3001
+      # must match CONDUIT_JWT_KEY in the tests, or the expired-JWT scenario fails
+      JWT_KEY: local-test-secret
+      TEST_USER_EMAIL: testuser@conduit.local
+      TEST_USER_USERNAME: testuser
+      TEST_USER_PASSWORD: TestPassword123!
+    # ports:
+    #   - "3001:3001"   # uncomment to open the UI at http://localhost:3001
+    healthcheck:
+      # /api/articles joins Users, Articles, Tags and TagList, so it only succeeds once sync() has created them
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3001/api/articles?limit=1').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # One-shot job: seeds the test user once the app has created the tables. Reuses the app image.
+  seed:
+    image: conduit-app
+    working_dir: /app
+    command: ["npm", "run", "sqlz", "--", "db:seed:all"]
+    environment: *conduit-db-env
+    depends_on:
+      app:
+        condition: service_healthy
+    restart: "no"
+
+  # Takes new-session requests on 4444 and routes each to a node based on browserName.
+  selenium-hub:
+    image: selenium/hub:4.26.0-20241101
+    environment:
+      SE_ENABLE_TRACING: "false"
+    healthcheck:
+      test: ["CMD", "/opt/bin/check-grid.sh", "--host", "0.0.0.0", "--port", "4444"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  chrome:
+    image: selenium/node-chrome:4.26.0-20241101
+    shm_size: 2gb
+    depends_on:
+      - selenium-hub
+    environment: &selenium-node-env
+      SE_EVENT_BUS_HOST: selenium-hub
+      SE_EVENT_BUS_PUBLISH_PORT: 4442
+      SE_EVENT_BUS_SUBSCRIBE_PORT: 4443
+      SE_NODE_MAX_SESSIONS: 4
+      SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
+      SE_ENABLE_TRACING: "false"
+    ports:
+      - "7900:7900"   # Can view tests at http://localhost:7900, password "secret"
+
+  firefox:
+    image: selenium/node-firefox:4.26.0-20241101
+    shm_size: 2gb
+    depends_on:
+      - selenium-hub
+    environment: *selenium-node-env
+    ports:
+      - "7901:7900"   # Can view tests at http://localhost:7901, password "secret"
+
+  tests:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+      app:
+        condition: service_healthy
+      seed:
+        condition: service_completed_successfully
+      selenium-hub:
+        condition: service_healthy
+      chrome:
+        condition: service_started
+      firefox:
+        condition: service_started
+    environment:
+      CONDUIT_API_BASE_URI: http://app:3001/api
+      CONDUIT_DB_URL: jdbc:postgresql://db:5432/conduit
+      UI_BASE_URL: http://app:3001
+    command: ["mvn", "-B", "test", "-Dgrid.url=http://selenium-hub:4444", "-Dbrowser=${BROWSER:-chrome}", "-Dcucumber.filter.tags=${TAGS:-not @known-issue}"]
+    volumes:
+      - ./target:/tests/target   # reports and framework.log in local target/
+      - m2:/root/.m2             # For maven cache between runs
+
+volumes:
+  m2:

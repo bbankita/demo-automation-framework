@@ -123,6 +123,38 @@ Dependencies point inward: `core` imports nothing from the project; `model`, `ap
 
 ## Getting started
 
+### With Docker
+
+**You need:** Docker with Compose v2. Nothing else: no Java, Maven, browser or Conduit checkout.
+
+`docker-compose.yml` starts Postgres, Conduit (built from its repo), the seed job, a Selenium hub with a Chrome
+and a Firefox node, and the tests. Each service waits for the ones it needs to be healthy first.
+
+```bash
+docker compose run --rm --build tests                                  # everything except @known-issue, Chrome
+TAGS="@smoke" docker compose run --rm --build tests                    # any tag expression
+BROWSER=firefox docker compose run --rm --build tests                  # Firefox node
+TAGS="@ui and @smoke" BROWSER=firefox docker compose run --rm tests    # both. --build is only needed after code changes
+
+docker compose down        # stop the stack, keep the Maven cache
+docker compose down -v     # also wipe the Maven cache
+```
+
+
+```powershell
+$env:TAGS = "@smoke"; $env:BROWSER = "firefox"; docker compose run --rm --build tests; Remove-Item Env:TAGS, Env:BROWSER
+```
+
+| Variable | Default | Notes |
+|---|---|---|
+| `TAGS` | `not @known-issue` | passed to `-Dcucumber.filter.tags` |
+| `BROWSER` | `chrome` | `chrome` or `firefox`. Passed to `-Dbrowser`, the hub routes the session to that node |
+
+- Reports and `framework.log` land in your local `target/`, same as a local run.
+- Watch the browsers at `http://localhost:7900` (Chrome) and `http://localhost:7901` (Firefox), password `secret`.
+
+### Without Docker
+
 **You need:** Java 11+, Maven 3.6.3+, Chrome or Firefox, and Conduit running locally (see the
 [repo's README](https://github.com/bbankita/conduit-realworld-example-app) for the start command).
 
